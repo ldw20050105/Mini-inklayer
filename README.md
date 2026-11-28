@@ -1,118 +1,120 @@
-# InkLayer
+# InkLayer 屏幕画笔
 
-A **lightweight, always-on-top screen annotation tool for Windows**. Press one hotkey and a transparent ink layer floats above every window; draw on top of anything, press the hotkey again and your mouse goes back to normal while the strokes stay on screen.
+一款**轻量级的 Windows 屏幕画笔**：按一个热键，一层透明的“墨迹图层”浮在所有窗口之上，你可以对着任何软件画；再按一下热键，鼠标恢复正常操作，而笔迹仍留在屏幕上。
 
-Built as a single **~53 KB** `.exe` with no installer, no background services, and no registry writes.
+整个程序是**单个约 53 KB 的 exe**，免安装、不注册服务、不写注册表。
 
-![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
-![runtime](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4)
-![size](https://img.shields.io/badge/binary-53%20KB-brightgreen)
-![license](https://img.shields.io/badge/license-MIT-green)
+![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%2F11-blue)
+![运行时](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4)
+![体积](https://img.shields.io/badge/%E4%BD%93%E7%A7%AF-53%20KB-brightgreen)
+![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-green)
 
 ---
 
-## Why
+## 它是什么
 
-Most screen-pen tools either install a huge runtime, hijack the whole desktop, or freeze the screen into a screenshot. InkLayer is a **separate ink layer**: strokes live on their own canvas anchored to screen coordinates, so they stay exactly where you drew them while the content underneath keeps playing, scrolling or switching. Toggle it off and the layer becomes click-through — the ink is still visible, but every click goes to the app below.
+大部分屏幕画笔工具要么体积很大、要么接管整个桌面、要么先把屏幕冻结成一张截图。InkLayer 用的是**独立图层**：笔迹画在自己的一块画布上，坐标锁定屏幕，所以底层内容继续播放、滚动、切窗口，笔迹都不会跑偏。
 
-## Features
+退出绘制模式后，这层画布变成“鼠标穿透”——笔迹还看得见，但所有点击都落到下面的程序上。
 
-- **Floating ink layer** above all windows; ink does not stick to any application window.
-- **One-key mode switch** between *draw* (captures the mouse) and *pass-through* (clicks go through, ink stays).
-- **Freehand drawing** with left-button drag.
-- **Undo** with a right-click (repeatable).
-- **Rectangular eraser**: hold the right button for 0.3 s, then sweep; the wheel resizes the eraser while erasing.
-- **7 pen widths**: 1 / 2 / 3 / 5 / 7 / 9 / 12 px via the mouse wheel (a width ring appears next to the crosshair and disappears as soon as you move).
-- **8 colors**: black, white, red, orange, yellow, green, blue, purple — cycle with the middle click, `Ctrl+Shift+C`, or the ▾ palette in the on-screen badge.
-- **Draggable status badge** that shows the current color and width; the position is remembered.
-- **One-key screenshot** that composites the desktop *and* your ink (without the badge/cursor) into a PNG on the Desktop and puts it on the clipboard.
-- **Customizable global hotkeys** — press *Modify*, hit any combination (global hotkeys are suspended while recording, so you can even re-record the currently bound one), save when you are happy.
-- **Non-modal settings window** that can be minimized to the taskbar; you can even draw over it.
-- **Multi-monitor and DPI aware**, no taskbar button, no focus stealing, click-through while idle.
-- **Portable**: single exe, config in `%APPDATA%\InkLayer\config.ini`, nothing else touched.
+## 功能
 
-## Performance
+- **浮层绘制**：墨迹浮在所有窗口之上，不依附于任何程序窗口。
+- **一键切换**：绘制模式（接管鼠标）/ 穿透模式（点击直达原程序，笔迹保留）。
+- **自由绘制**：按住左键拖动即可画线。
+- **撤销**：右键单击撤销上一笔，可连续撤销。
+- **矩形橡皮擦**：按住右键 0.3 秒进入橡皮，扫过即擦；橡皮状态下滚轮调大小。
+- **七档笔宽**：1 / 2 / 3 / 5 / 7 / 9 / 12 px，滚轮上下切换；调粗细时准星旁出现白圈，鼠标一移动立刻消失。
+- **八种颜色**：黑、白、红、橙、黄、绿、蓝、紫；中键单击循环、`Ctrl+Shift+C` 循环，或点右上角 ▾ 展开调色板。
+- **可拖动的状态角标**：显示当前颜色与粗细，按住可拖到屏幕任意位置，位置会记住。
+- **一键截图**：把桌面背景与笔迹合成一张 PNG（不含角标和光标），存到桌面并复制到剪贴板。
+- **快捷键全可改**：点“修改”后按任意组合键；录制期间会临时停用全局热键，所以连当前正在用的组合也能重新录。
+- **非模态设置窗口**：不挡绘制，可以边画边调；支持最小化到任务栏。
+- **多屏与高分屏适配**：不占任务栏、不抢焦点、空闲时鼠标完全穿透。
+- **绿色便携**：单 exe，配置写在 `%APPDATA%\InkLayer\config.ini`，不动系统其他位置。
 
-| State | CPU | Memory |
+## 性能
+
+| 状态 | CPU | 内存 |
 |---|---|---|
-| Idle (pass-through) | 0% | ~42 MB (incl. ~7 MB canvas bitmap) |
-| Drawing | ~2 ms per frame | — |
-| Erase step | ~1 ms | — |
-| Full redraw (undo / clear, 200 strokes) | ~26 ms | — |
+| 空闲（穿透模式） | 0% | 约 42 MB（含约 7 MB 画布位图） |
+| 绘制中 | 约 2 ms/帧 | — |
+| 橡皮擦一步 | 约 1 ms | — |
+| 全量重绘（撤销/清空，200 条笔画） | 约 26 ms | — |
 
-No polling, no permanent timers; the mouse hook exists only while in draw mode.
+没有轮询、没有常驻定时器；鼠标钩子只在绘制模式下存在。
 
-## Hotkeys (defaults)
+## 快捷键（默认值）
 
-| Action | Default |
+| 动作 | 默认键 |
 |---|---|
-| Toggle draw / pass-through | `F8` |
-| Clear all ink | `Ctrl + Shift + X` |
-| Cycle color | `Ctrl + Shift + C` |
-| Undo last stroke | `Ctrl + Shift + Z` |
-| Screenshot (background + ink) | `Ctrl + Shift + A` |
-| Open settings | `Ctrl + Shift + O` |
+| 切换绘制 / 穿透 | `F8` |
+| 清空全部笔迹 | `Ctrl + Shift + X` |
+| 切换颜色 | `Ctrl + Shift + C` |
+| 撤销上一笔 | `Ctrl + Shift + Z` |
+| 截图（背景 + 笔迹） | `Ctrl + Shift + A` |
+| 打开设置 | `Ctrl + Shift + O` |
 
-All of them can be changed in *Settings*. Settings are saved to `%APPDATA%\InkLayer\config.ini`.
+都可以在「设置」里改，改完保存即生效，写入 `%APPDATA%\InkLayer\config.ini`。
 
-## Mouse controls (draw mode)
+## 鼠标操作（绘制模式下）
 
-| Input | Action |
+| 操作 | 效果 |
 |---|---|
-| Left drag | Draw |
-| Right click | Undo last stroke |
-| Right hold (>0.3 s) | Rectangular eraser (wheel resizes it) |
-| Wheel | Pen width, in 7 steps |
-| Middle click | Cycle color |
+| 左键按住拖动 | 画线 |
+| 右键单击 | 撤销上一笔 |
+| 右键按住（>0.3 秒） | 矩形橡皮擦（滚轮调大小） |
+| 滚轮上下 | 七档调节画笔粗细 |
+| 中键单击 | 循环换色 |
 
-## Download & run
+## 下载与运行
 
-1. Download [`bin/InkLayer.exe`](bin/InkLayer.exe).
-2. Double-click it. A small "已启动" card appears for 1.2 s, then the app lives in the notification area.
-3. Press `F8` and start drawing.
+1. 下载 [`bin/InkLayer.exe`](bin/InkLayer.exe)。
+2. 双击运行。屏幕中央会弹出一张“已启动”的小卡片，1.2 秒后消失，随后程序常驻右下角托盘。
+3. 按 `F8` 开始画。
 
-No installation, no administrator rights (unless you want to annotate elevated windows).
+免安装、不需要管理员权限（除非你想在提权窗口上画）。
 
-## 中文快速上手
+## 五分钟上手
 
-1. 下载 [`bin/InkLayer.exe`](bin/InkLayer.exe)，双击运行，托盘常驻。
-2. 按 `F8` 进入绘制模式，按住左键在任意软件上画；再按 `F8` 退出，鼠标恢复操作而笔迹留在屏幕上。
-3. 右键单击撤销一笔；按住右键 0.3 秒变矩形橡皮，滚轮调大小。
-4. 滚轮调画笔粗细（1/2/3/5/7/9/12 px 七档），中键或右上角 ▾ 换色。
-5. `Ctrl+Shift+A` 一键截图，背景和笔迹合成一张 PNG 存到桌面。
+1. 双击 `InkLayer.exe`，等托盘出现图标。
+2. 按 `F8`，在任意软件上按住左键画；再按 `F8`，鼠标恢复操作，笔迹留在原处。
+3. 画错了：右键单击撤销；要擦局部：按住右键 0.3 秒，用矩形橡皮扫过。
+4. 滚轮换粗细；中键或右上角 ▾ 换颜色。
+5. `Ctrl+Shift+A` 截图，背景和笔迹会合成一张 PNG 存到桌面。
 6. `Ctrl+Shift+O` 打开设置，所有快捷键都能改。
 
-更详细的说明见仓库中的 [`docs/使用说明.txt`](docs/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.txt)。
+更详细的说明见 [`docs/使用说明.txt`](docs/%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.txt)。
 
-## Build from source
+## 从源码编译
 
-Only the C# compiler that ships with Windows is needed (C# 5, .NET Framework 4.8):
+只需要 Windows 自带的 C# 编译器（C# 5，.NET Framework 4.8）：
 
 ```bat
 csc /target:winexe /optimize+ /codepage:65001 /out:InkLayer.exe ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs
 ```
 
-The code is split into:
+代码结构：
 
-| File | Responsibility |
+| 文件 | 负责什么 |
 |---|---|
-| `src/Program.cs` | entry point, single-instance guard, self-test/demo modes |
-| `src/TrayContext.cs` | tray icon, menu, wiring |
-| `src/OverlayForm.cs` | layered window, input, strokes, eraser, badge, palette |
-| `src/Renderer.cs` | stroke model, cached bounds, clipping-based erase split |
-| `src/LayeredSurface.cs` | 32-bit DIB + `UpdateLayeredWindow` |
-| `src/SettingsForm.cs` | hotkey recording and pen defaults |
-| `src/SplashForm.cs` | "started" card |
-| `src/Config.cs` | INI settings |
-| `src/Native.cs` | P/Invoke surface |
+| `src/Program.cs` | 入口、单实例保护、自检/演示模式 |
+| `src/TrayContext.cs` | 托盘图标、菜单、事件串联 |
+| `src/OverlayForm.cs` | 分层窗口、鼠标输入、笔画、橡皮、角标、调色板 |
+| `src/Renderer.cs` | 笔画模型、包围盒缓存、按矩形裁剪的擦除切分 |
+| `src/LayeredSurface.cs` | 32 位 DIB 与 `UpdateLayeredWindow` |
+| `src/SettingsForm.cs` | 快捷键录制、笔宽默认值 |
+| `src/SplashForm.cs` | 启动提示卡片 |
+| `src/Config.cs` | INI 配置读写 |
+| `src/Native.cs` | Win32 P/Invoke 声明 |
 
-## Limitations
+## 已知限制
 
-- Exclusive-fullscreen games and DRM-protected video (e.g. Netflix) cannot be annotated — Windows composition limitation.
-- Windows running elevated (UAC prompts) are above the layer unless InkLayer is also elevated.
-- Mouse buttons cannot be bound as global hotkeys (Windows limitation); the mouse layout is fixed.
+- 独占全屏的游戏、Netflix 这类受保护视频上画不上去——这是 Windows 合成机制的限制。
+- 以管理员权限运行的窗口（如 UAC 弹窗）会盖在图层之上，除非本程序也以管理员身份运行。
+- 鼠标按键不能注册成全局热键（Windows 限制），所以鼠标操作是固定布局。
 
-## License
+## 许可证
 
-MIT — see [LICENSE](LICENSE).
+MIT，详见 [LICENSE](LICENSE)。
