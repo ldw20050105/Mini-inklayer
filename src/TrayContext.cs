@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -24,6 +25,7 @@ namespace InkLayer
             overlay.HotkeyClear += delegate { overlay.ClearAll(); };
             overlay.HotkeyShot += delegate { DoScreenshot(); };
             overlay.HotkeySettings += delegate { ShowSettings(); };
+            overlay.ModeChanged += delegate { SyncTray(); };
 
             BuildTray();
             overlay.Show();
@@ -62,6 +64,23 @@ namespace InkLayer
             ToolStripMenuItem settings = new ToolStripMenuItem("设置快捷键…");
             settings.Click += delegate { ShowSettings(); };
             menu.Items.Add(settings);
+            menu.Items.Add(new ToolStripSeparator());
+
+            ToolStripMenuItem copyLog = new ToolStripMenuItem("复制诊断日志");
+            copyLog.Click += delegate
+            {
+                try { Clipboard.SetText(Log.Tail(400)); }
+                catch { }
+            };
+            menu.Items.Add(copyLog);
+
+            ToolStripMenuItem openLog = new ToolStripMenuItem("打开日志文件夹");
+            openLog.Click += delegate
+            {
+                try { Process.Start("explorer.exe", "/select,\"" + Log.FilePath + "\""); }
+                catch { }
+            };
+            menu.Items.Add(openLog);
             menu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem exit = new ToolStripMenuItem("退出");
@@ -175,3 +194,4 @@ namespace InkLayer
         }
     }
 }
+

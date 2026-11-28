@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace InkLayer
 {
@@ -14,6 +15,9 @@ namespace InkLayer
         public const int WS_EX_TOPMOST = 0x00000008;
 
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_MOUSEMOVE = 0x0200;
+        public const int WM_RBUTTONDOWN = 0x0204;
+        public const int WM_RBUTTONUP = 0x0205;
         public const int WM_MOUSEWHEEL = 0x020A;
 
         public const int ULW_ALPHA = 0x00000002;
@@ -129,6 +133,119 @@ namespace InkLayer
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        public static extern bool GetCursorPos(out POINT pt);
+
+        [DllImport("user32.dll")]
+        public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extraInfo);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+
+        [DllImport("user32.dll")]
+        public static extern bool AttachThreadInput(uint attach, uint attachTo, bool attachFlag);
+
+        [DllImport("user32.dll")]
+        public static extern bool IsHungAppWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int maxCount);
+
+        [DllImport("user32.dll")]
+        public static extern bool ScreenToClient(IntPtr hWnd, ref POINT pt);
+
+        public const uint GA_ROOT = 2;
+
+        public static string ClassOf(IntPtr hwnd)
+        {
+            StringBuilder sb = new StringBuilder(128);
+            GetClassName(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        public static bool IsTaskbarWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            string cls = ClassOf(GetAncestor(hwnd, GA_ROOT));
+            if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" ||
+                cls == "NotifyIconOverflowWindow" || cls == "TopLevelWindowForOverflowXamlIsland" ||
+                cls == "SystemTray_Main")
+                return true;
+            return cls.IndexOf("Overflow", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll")]
+        public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr FindWindow(string className, string windowName);
+
+        [DllImport("user32.dll")]
+        public static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extraInfo);
+
+        public const uint KEYEVENTF_KEYUP = 0x0002;
+        public const int WM_KEYDOWN = 0x0100;
+        public const int WM_KEYUP = 0x0101;
+        public const int VK_ESCAPE = 0x1B;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct GUITHREADINFO
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hwndActive;
+            public IntPtr hwndFocus;
+            public IntPtr hwndCapture;
+            public IntPtr hwndMenuOwner;
+            public IntPtr hwndMoveSize;
+            public IntPtr hwndCaret;
+            public int rcCaretLeft;
+            public int rcCaretTop;
+            public int rcCaretRight;
+            public int rcCaretBottom;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+
+        public const uint WM_CANCELMODE = 0x001F;
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr WindowFromPoint(POINT pt);
+
+        public static IntPtr GetCapturedWindowOf(uint threadId)
+        {
+            if (threadId == 0) return IntPtr.Zero;
+            GUITHREADINFO info = new GUITHREADINFO();
+            info.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            if (!GetGUIThreadInfo(threadId, ref info)) return IntPtr.Zero;
+            return info.hwndCapture;
+        }
+
+        public static IntPtr GetCapturedWindow()
+        {
+            IntPtr fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return IntPtr.Zero;
+            return GetCapturedWindowOf(GetWindowThreadProcessId(fg, IntPtr.Zero));
+        }
+
+        public const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+        public const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+        public const uint LLMHF_INJECTED = 0x0001;
+        public const int WM_RBUTTONDBLCLK = 0x0206;
+
         [DllImport("user32.dll", SetLastError = true)]
         public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
 
@@ -142,3 +259,11 @@ namespace InkLayer
         public static extern IntPtr GetModuleHandle(string lpModuleName);
     }
 }
+
+
+
+
+
+
+
+

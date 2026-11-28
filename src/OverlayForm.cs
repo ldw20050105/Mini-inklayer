@@ -11,6 +11,8 @@ namespace InkLayer
 {
     internal sealed class OverlayForm : Form
     {
+        private const int HoldToggleMs = 700;
+
         private static readonly int[] PenSteps = new int[] { 1, 2, 3, 5, 7, 9, 12 };
 
         private static readonly Color[] Palette = new Color[]
@@ -59,6 +61,20 @@ namespace InkLayer
         private bool rightHoldFired;
         private DateTime rightDownAt;
         private Point rightDownPoint;
+        private bool rightMoved;
+        private bool rightWheelUsed;
+        private bool rightToggleFired;
+
+        // pass-through right button is taken over on press, so the system never
+        // sees a press whose release we would have to swallow (that leaves the
+        // right button stuck down and corrupts all later input)
+        private bool hookSuppress;
+        private bool hookDragging;
+        private bool hookToggled;
+        private IntPtr hookTarget;
+        private DateTime hookDownAt;
+        private Point hookDownPoint;
+        private Timer holdToggleTimer;
         private Timer rightTimer;
         private Stroke activeStroke;
         private EraseOp activeErase;
@@ -115,6 +131,10 @@ namespace InkLayer
             rightTimer.Interval = 40;
             rightTimer.Tick += RightTimerTick;
 
+            holdToggleTimer = new Timer();
+            holdToggleTimer.Interval = HoldToggleMs;
+            holdToggleTimer.Tick += HoldToggleTick;
+
             previewTimer = new Timer();
             previewTimer.Interval = 1200;
             previewTimer.Tick += PreviewTimerTick;
@@ -164,6 +184,8 @@ namespace InkLayer
             return crossCursor;
         }
 
+        public event EventHandler ModeChanged;
+
         public void SetDrawMode(bool on)
         {
             Log.Write("SetDrawMode " + on + " (was " + drawMode + ")");
@@ -172,9 +194,9 @@ namespace InkLayer
             CancelInteraction();
             ApplyClickThrough(!on);
             Cursor = on ? GetCrossCursor() : Cursors.Default;
-            if (on) InstallMouseHook(); else UninstallMouseHook();
             Redraw();
             Present();
+            if (ModeChanged != null) ModeChanged(this, EventArgs.Empty);
         }
 
         public void ToggleDrawMode()
@@ -188,6 +210,7 @@ namespace InkLayer
             drawMode = false;
             ApplyClickThrough(true);
             Cursor = Cursors.Default;
+            InstallMouseHook();
             Redraw();
             Present();
             Log.Write("passive initialized (click-through)");
@@ -207,8 +230,20 @@ namespace InkLayer
             activeErase = null;
             erasing = false;
             rightDown = false;
+            rightMoved = false;
+            rightWheelUsed = false;
+            rightToggleFired = false;
             rightTimer.Stop();
+            holdToggleTimer.Stop();
+            SetMouseCapture(false);
             hasLastPoint = false;
+        }
+
+        private void SetMouseCapture(bool capture)
+        {
+            // keep a single place that touches WinForms' capture, so the
+            // transparent (pass-through) state never keeps the mouse
+            try { Capture = capture; } catch { }
         }
 
         // ---------------------------------------------------------------- rendering
@@ -469,6 +504,9 @@ namespace InkLayer
             {
                 rightDown = true;
                 rightHoldFired = false;
+                rightMoved = false;
+                rightWheelUsed = false;
+                rightToggleFired = false;
                 rightDownAt = DateTime.Now;
                 rightDownPoint = e.Location;
                 erasing = false;
@@ -557,6 +595,12 @@ namespace InkLayer
                 return;
             }
 
+            if (rightDown && !rightMoved)
+            {
+                if (Math.Abs(e.X - rightDownPoint.X) > 6 || Math.Abs(e.Y - rightDownPoint.Y) > 6)
+                    rightMoved = true;
+            }
+
             if (erasing)
             {
                 if (activeErase != null) EraseAt(e.Location);
@@ -606,6 +650,13 @@ namespace InkLayer
             {
                 rightTimer.Stop();
                 rightDown = false;
+                if (rightToggleFired)
+                {
+                    rightToggleFired = false;
+                    rightMoved = false;
+                    rightHoldFired = false;
+                    return;
+                }
                 if (erasing)
                 {
                     erasing = false;
@@ -623,8 +674,29 @@ namespace InkLayer
 
         private void RightTimerTick(object sender, EventArgs e)
         {
-            if (!rightDown || erasing) { rightTimer.Stop(); return; }
-            if ((DateTime.Now - rightDownAt).TotalMilliseconds < 300) return;
+            if (!rightDown || rightToggleFired) { rightTimer.Stop(); return; }
+            double elapsed = (DateTime.Now - rightDownAt).TotalMilliseconds;
+
+            // stationary hold: leave draw mode (cancels a not-yet-used eraser).
+            // any wheel use during this hold keeps the eraser alive instead.
+            if (elapsed >= HoldToggleMs)
+            {
+                if (!rightMoved && !rightWheelUsed && IsStillAt(rightDownPoint, 6))
+                {
+                    rightTimer.Stop();
+                    rightToggleFired = true;
+                    CancelEraseState();
+                    Cursor = Cursors.Default;
+                    Log.Write("right hold -> pass-through");
+                    SetDrawMode(false);
+                    return;
+                }
+                if (rightWheelUsed) Log.Write("hold toggle skipped (wheel)");
+                rightTimer.Stop();
+                return;
+            }
+
+            if (elapsed < 300 || erasing) return;
 
             rightHoldFired = true;
             if (ActionForGesture(3) != 5) { rightTimer.Stop(); return; }
@@ -634,8 +706,33 @@ namespace InkLayer
             activeErase = new EraseOp(eraserSize);
             activeErase.Points.Add(rightDownPoint);
             elements.Add(activeErase);
-            EraseAt(rightDownPoint);
             Present();
+        }
+
+        private static bool IsStillAt(Point origin, int tolerance)
+        {
+            Native.POINT p;
+            if (!Native.GetCursorPos(out p)) return true;
+            return Math.Abs(p.x - origin.X) <= tolerance && Math.Abs(p.y - origin.Y) <= tolerance;
+        }
+
+        private void CancelEraseState()
+        {
+            if (activeErase != null && activeErase.Points.Count <= 1)
+                elements.Remove(activeErase);
+            activeErase = null;
+            erasing = false;
+        }
+
+        /// <summary>Pass-through mode: 1 s stationary right hold enters draw mode.</summary>
+        private void HoldToggleTick(object sender, EventArgs e)
+        {
+            holdToggleTimer.Stop();
+            if (drawMode || !hookSuppress || hookDragging || hookToggled) return;
+            if (!IsStillAt(hookDownPoint, 6)) return;
+            hookToggled = true;
+            Log.Write("right hold -> draw mode");
+            SetDrawMode(true);
         }
 
         private void DrawDot(Stroke s, Point p)
@@ -705,16 +802,25 @@ namespace InkLayer
 
         private void AdjustWheel(int delta)
         {
+            // using the wheel during a right-hold means "I am resizing the eraser",
+            // so this hold must never turn into a mode switch
+            if (rightDown)
+            {
+                rightWheelUsed = true;
+                holdToggleTimer.Stop();
+            }
+
             if (erasing)
             {
                 int old = eraserSize;
                 eraserSize = Math.Max(10, Math.Min(300, eraserSize + (delta > 0 ? 4 : -4)));
                 if (eraserSize != old && activeErase != null)
                 {
+                    // keep recording what was actually erased, but do not erase
+                    // just because the size changed
                     activeErase = new EraseOp(eraserSize);
-                    activeErase.Points.Add(mousePos);
                     elements.Add(activeErase);
-                    EraseAt(mousePos);
+                    Present();
                 }
             }
             else
@@ -965,6 +1071,7 @@ namespace InkLayer
             hookProc = HookCallback;
             mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, hookProc,
                 Native.GetModuleHandle(null), 0);
+            Log.Write("mouse hook installed=" + (mouseHook != IntPtr.Zero));
         }
 
         private void UninstallMouseHook()
@@ -977,14 +1084,101 @@ namespace InkLayer
 
         private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && drawMode && wParam.ToInt32() == Native.WM_MOUSEWHEEL)
+            if (nCode < 0) return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+
+            int msg = wParam.ToInt32();
+            Native.MSLLHOOKSTRUCT info = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
+
+            // release of a press we took over: decide before the mode branch,
+            // because the toggle may have switched to draw mode already
+            if (msg == Native.WM_RBUTTONUP && hookSuppress)
             {
-                Native.MSLLHOOKSTRUCT info = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
-                int delta = (short)((info.mouseData >> 16) & 0xFFFF);
-                AdjustWheel(delta);
+                holdToggleTimer.Stop();
+                bool drag = hookDragging;
+                bool toggled = hookToggled;
+                hookSuppress = false;
+                hookDragging = false;
+                hookToggled = false;
+
+                if (drag) return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+                if (!toggled) PostRightClick(hookTarget, hookDownPoint);
+                else Log.Write("hook: hold release suppressed");
                 return (IntPtr)1;
             }
+
+            if (drawMode)
+            {
+                if (msg == Native.WM_MOUSEWHEEL)
+                {
+                    int delta = (short)((info.mouseData >> 16) & 0xFFFF);
+                    AdjustWheel(delta);
+                    return (IntPtr)1;
+                }
+                return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+            }
+
+            if ((info.flags & Native.LLMHF_INJECTED) != 0)
+                return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+
+            // pass-through: take over the right press. The app below must never
+            // see a press whose release we suppress, otherwise the system keeps
+            // the right button "down" and every later click is corrupted.
+            if (msg == Native.WM_RBUTTONDOWN || msg == Native.WM_RBUTTONDBLCLK)
+            {
+                if (hookSuppress) return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+                Point pt = new Point(info.pt.x, info.pt.y);
+                IntPtr target = Native.WindowFromPoint(new Native.POINT(pt.X, pt.Y));
+                if (Native.IsTaskbarWindow(target))
+                    return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+
+                hookSuppress = true;
+                hookDragging = false;
+                hookToggled = false;
+                hookTarget = target;
+                hookDownAt = DateTime.Now;
+                hookDownPoint = pt;
+                holdToggleTimer.Stop();
+                holdToggleTimer.Start();
+                Log.Write("hook: down taken over");
+                return (IntPtr)1;
+            }
+
+            if (msg == Native.WM_MOUSEMOVE && hookSuppress && !hookDragging)
+            {
+                int dx = info.pt.x - hookDownPoint.X;
+                int dy = info.pt.y - hookDownPoint.Y;
+                if (dx * dx + dy * dy > 36)
+                {
+                    // right-drag: hand the press back to the app and let it through
+                    hookDragging = true;
+                    holdToggleTimer.Stop();
+                    PostRightDown(hookTarget, new Point(info.pt.x, info.pt.y));
+                }
+                return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+            }
+
             return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+        }
+
+        private static void PostRightDown(IntPtr hwnd, Point screenPoint)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            Native.POINT p = new Native.POINT(screenPoint.X, screenPoint.Y);
+            Native.ScreenToClient(hwnd, ref p);
+            IntPtr lp = (IntPtr)((p.y << 16) | (p.x & 0xFFFF));
+            Native.PostMessage(hwnd, (uint)Native.WM_RBUTTONDOWN, (IntPtr)0x0002, lp);
+        }
+
+        /// <summary>Replays a normal right click to the window that was pressed.</summary>
+        private static void PostRightClick(IntPtr hwnd, Point screenPoint)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            Native.POINT p = new Native.POINT(screenPoint.X, screenPoint.Y);
+            Native.ScreenToClient(hwnd, ref p);
+            IntPtr lp = (IntPtr)((p.y << 16) | (p.x & 0xFFFF));
+            Native.PostMessage(hwnd, (uint)Native.WM_RBUTTONDOWN, (IntPtr)0x0002, lp);
+            Native.PostMessage(hwnd, (uint)Native.WM_RBUTTONUP, IntPtr.Zero, lp);
+            Log.Write("hook: replayed right click to " + hwnd);
         }
 
         // ---------------------------------------------------------------- hotkeys
@@ -1066,6 +1260,9 @@ namespace InkLayer
                 if (paletteBrushes != null)
                     for (int i = 0; i < paletteBrushes.Length; i++) paletteBrushes[i].Dispose();
                 if (crossCursor != null) { crossCursor.Dispose(); crossCursor = null; }
+                rightTimer.Dispose();
+                previewTimer.Dispose();
+                holdToggleTimer.Dispose();
                 surface.Dispose();
                 if (canvas != null) canvas.Dispose();
             }
@@ -1080,3 +1277,18 @@ namespace InkLayer
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

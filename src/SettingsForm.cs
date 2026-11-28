@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -37,7 +37,7 @@ namespace InkLayer
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
             MinimizeBox = true;
-            ClientSize = new Size(500, 518);
+            ClientSize = new Size(500, 538);
             Font = new Font("Microsoft YaHei UI", 9f);
             KeyPreview = true;
 
@@ -79,17 +79,18 @@ namespace InkLayer
             y += 78;
 
             lblMouseHelp = new Label();
-            lblMouseHelp.SetBounds(20, y, 460, 128);
+            lblMouseHelp.SetBounds(20, y, 460, 148);
             lblMouseHelp.ForeColor = Color.FromArgb(60, 60, 60);
             lblMouseHelp.Text =
                 "绘制模式下的鼠标操作：\r\n" +
                 "    左键按住拖动：画线（松开结束这一笔）\r\n" +
                 "    右键单击：撤销刚画的一笔（可连续撤销）\r\n" +
-                "    右键按住不动：变成矩形橡皮擦，松开退出（橡皮时滚轮调大小）\r\n" +
+                "    右键按住 0.3 秒后移动：矩形橡皮擦，松开退出（橡皮时滚轮调大小）\r\n" +
+                "    右键按住不动 0.7 秒：切换绘制 / 穿透（穿透时也能用）\r\n" +
                 "    滚轮上下：按 1/2/3/5/7/9/12 px 七档调画笔粗细\r\n" +
                 "    中键单击：循环换色；也可点右上角 ▾ 打开调色板";
             Controls.Add(lblMouseHelp);
-            y += 136;
+            y += 156;
 
             lblStatus = new Label();
             lblStatus.SetBounds(20, y, 460, 22);
@@ -99,13 +100,13 @@ namespace InkLayer
 
             Button save = new Button();
             save.Text = "保存";
-            save.SetBounds(290, 470, 90, 30);
+            save.SetBounds(290, 490, 90, 30);
             save.Click += SaveClick;
             Controls.Add(save);
 
             Button close = new Button();
             close.Text = "关闭";
-            close.SetBounds(390, 470, 90, 30);
+            close.SetBounds(390, 490, 90, 30);
             close.Click += delegate { Close(); };
             Controls.Add(close);
 
@@ -215,3 +216,7 @@ namespace InkLayer
         }
     }
 }
+
+
+
+
