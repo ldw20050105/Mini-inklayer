@@ -68,6 +68,7 @@ namespace InkLayer
         public int EraserSize = 60;
         public bool HideInPassThrough = true;
         public int ColorIndex = 0;
+        public int CursorSize = 1;
         public int FormatVersion = 1;
 
         // gesture bound to each action:
@@ -124,6 +125,7 @@ namespace InkLayer
                     else if (k == "BadgeX") { int n; if (int.TryParse(v, out n)) c.BadgeX = n; }
                     else if (k == "HideInPassThrough") c.HideInPassThrough = v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase);
                     else if (k == "ColorIndex") { int n; if (int.TryParse(v, out n)) c.ColorIndex = n; }
+                    else if (k == "CursorSize") { int n; if (int.TryParse(v, out n)) c.CursorSize = n; }
                     else if (k == "FormatVersion") { int n; if (int.TryParse(v, out n)) c.FormatVersion = n; }
                     else if (k == "BadgeY") { int n; if (int.TryParse(v, out n)) c.BadgeY = n; }
                 }
@@ -131,11 +133,10 @@ namespace InkLayer
             catch { }
 
             // v2 changed the default: leaving draw mode hides the ink
-            if (c.FormatVersion < 2)
-            {
-                c.HideInPassThrough = true;
-                c.FormatVersion = 2;
-            }
+            if (c.FormatVersion < 2) c.HideInPassThrough = true;
+            // v3 changed the default cursor size to medium
+            if (c.FormatVersion < 3) c.CursorSize = 1;
+            if (c.FormatVersion < 3) c.FormatVersion = 3;
             return c;
         }
 
@@ -164,6 +165,7 @@ namespace InkLayer
             BadgeX = o.BadgeX;
             HideInPassThrough = o.HideInPassThrough;
             ColorIndex = o.ColorIndex;
+            CursorSize = o.CursorSize;
             FormatVersion = o.FormatVersion;
             BadgeY = o.BadgeY;
         }
@@ -189,7 +191,8 @@ namespace InkLayer
                 sb.AppendLine("MouseEraser=" + MouseEraser.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("HideInPassThrough=" + (HideInPassThrough ? "1" : "0"));
                 sb.AppendLine("ColorIndex=" + ColorIndex.ToString(CultureInfo.InvariantCulture));
-                sb.AppendLine("FormatVersion=2");
+                sb.AppendLine("CursorSize=" + CursorSize.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("FormatVersion=3");
                 sb.AppendLine("BadgeX=" + BadgeX.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("BadgeY=" + BadgeY.ToString(CultureInfo.InvariantCulture));
                 File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8);
@@ -198,6 +201,8 @@ namespace InkLayer
         }
     }
 }
+
+
 
 
 

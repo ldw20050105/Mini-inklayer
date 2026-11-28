@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -110,6 +110,29 @@ namespace InkLayer
                     form.SetDrawMode(true);
                     form.ShowPaletteDemo();
                     System.Threading.Thread.Sleep(6000);
+                }
+                return;
+            }
+
+            if (args.Length > 1 && args[0] == "--cursorpreview")
+            {
+                OverlayForm.SaveCursorPreviews(args[1]);
+                return;
+            }
+
+            if (args.Length > 0 && args[0] == "--cursortest")
+            {
+                Config cfgc = Config.Load();
+                using (OverlayForm form = new OverlayForm(cfgc))
+                {
+                    form.Show();
+                    form.SetDrawMode(true);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        cfgc.CursorSize = i;
+                        form.ApplyConfig();
+                        Log.Write("cursortest applied " + i);
+                    }
                 }
                 return;
             }
@@ -255,3 +278,5 @@ namespace InkLayer
         }
     }
 }
+
+

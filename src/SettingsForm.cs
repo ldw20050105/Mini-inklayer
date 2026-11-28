@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -23,6 +23,7 @@ namespace InkLayer
         private Label lblStatus;
         private CheckBox chkHide;
         private ComboBox cbColor;
+        private ComboBox cbCursor;
         private Label lblMouseHelp;
 
         public event EventHandler Saved;
@@ -96,6 +97,17 @@ namespace InkLayer
             cbColor.Items.AddRange(new object[] { "黑色", "白色", "红色", "橙色", "黄色", "绿色", "蓝色", "紫色" });
             cbColor.SelectedIndex = Math.Max(0, Math.Min(7, work.ColorIndex));
             Controls.Add(cbColor);
+
+            Label w4 = new Label();
+            w4.Text = "光标大小";
+            w4.SetBounds(310, y + 6, 70, 22);
+            Controls.Add(w4);
+            cbCursor = new ComboBox();
+            cbCursor.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbCursor.SetBounds(384, y, 96, 24);
+            cbCursor.Items.AddRange(new object[] { "小", "中", "大" });
+            cbCursor.SelectedIndex = Math.Max(0, Math.Min(2, work.CursorSize));
+            Controls.Add(cbCursor);
             y += 34;
 
             lblMouseHelp = new Label();
@@ -230,6 +242,7 @@ namespace InkLayer
             work.EraserSize = (int)numEraser.Value;
             work.HideInPassThrough = chkHide.Checked;
             work.ColorIndex = cbColor.SelectedIndex;
+            work.CursorSize = cbCursor.SelectedIndex;
             live.CopyFrom(work);
             live.Save();
             lblStatus.Text = "已保存并生效（窗口保持打开，可继续调整）。";
@@ -238,6 +251,8 @@ namespace InkLayer
         }
     }
 }
+
+
 
 
 

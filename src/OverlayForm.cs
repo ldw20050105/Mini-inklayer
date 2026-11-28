@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -95,7 +95,8 @@ namespace InkLayer
         private bool draggingBadge;
         private Point badgeGrab;
         private Point previewAt;
-        private static Cursor crossCursor;
+        private Cursor crossCursor;
+        private int crossCursorSize = -1;
 
         public event EventHandler HotkeyToggle;
         public event EventHandler HotkeyClear;
@@ -158,31 +159,89 @@ namespace InkLayer
         protected override bool ShowWithoutActivation { get { return true; } }
 
         // ---------------------------------------------------------------- mode
-        private static Cursor GetCrossCursor()
+        private int cursorDpi = -1;
+
+        private float CurrentDpi()
         {
-            if (crossCursor != null) return crossCursor;
-            const int size = 32;
-            const int arm = 12;
-            using (Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb))
-            {
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    g.Clear(Color.Transparent);
-                    int c = size / 2;
-                    using (Pen halo = new Pen(Color.FromArgb(235, 255, 255, 255), 1f))
-                    {
-                        g.DrawLine(halo, c - arm + 1, c + 1, c + arm + 1, c + 1);
-                        g.DrawLine(halo, c + 1, c - arm + 1, c + 1, c + arm + 1);
-                    }
-                    using (Pen ink = new Pen(Color.FromArgb(255, 0, 0, 0), 1f))
-                    {
-                        g.DrawLine(ink, c - arm, c, c + arm, c);
-                        g.DrawLine(ink, c, c - arm, c, c + arm);
-                    }
-                }
-                crossCursor = new Cursor(bmp.GetHicon());
-            }
+            try { return DeviceDpi; }
+            catch { return 96f; }
+        }
+
+        private Cursor GetCrossCursor()
+        {
+            int idx = Math.Max(0, Math.Min(2, config.CursorSize));
+            int dpi = (int)Math.Round(CurrentDpi());
+
+            if (crossCursor != null && crossCursorSize == idx && cursorDpi == dpi)
+                return crossCursor;
+
+            if (crossCursor != null) { crossCursor.Dispose(); crossCursor = null; }
+            crossCursor = BuildCrossCursor(idx, dpi);
+            crossCursorSize = idx;
+            cursorDpi = dpi;
             return crossCursor;
+        }
+
+        private static Cursor BuildCrossCursor(int idx, int dpi)
+        {
+            using (Bitmap bmp = BuildCrossBitmap(idx, dpi))
+                return new Cursor(bmp.GetHicon());
+        }
+
+        internal static Bitmap BuildCrossBitmap(int idx, int dpi)
+        {
+            float scale = dpi / 96f;
+            int armWanted;
+            float penW;
+            if (idx == 2)      { armWanted = (int)Math.Round(15 * 1.2f * scale); penW = Math.Max(1f, (float)Math.Round(3f * scale)); }
+            else if (idx == 1) { armWanted = (int)Math.Round(15 * scale);         penW = Math.Max(1f, (float)Math.Round(2f * scale)); }
+            else                { armWanted = (int)Math.Round(12 * scale);        penW = Math.Max(1f, (float)Math.Round(1f * scale)); }
+
+            int dim = armWanted * 2 + 2;
+            if (dim > 256) dim = 256;
+            if (dim < 9) dim = 9;
+            int arm = Math.Max(2, (dim - 2) / 2);
+            int c = dim / 2;
+            Log.Write("cursor build idx=" + idx + " dpi=" + dpi + " dim=" + dim + " arm=" + arm +
+                      " pen=" + penW.ToString("0.0"));
+
+            Bitmap bmp = new Bitmap(dim, dim, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.None;
+
+                using (Pen halo = new Pen(Color.FromArgb(210, 255, 255, 255), penW + 2f))
+                {
+                    g.DrawLine(halo, c - arm, c, c + arm, c);
+                    g.DrawLine(halo, c, c - arm, c, c + arm);
+                }
+                using (Pen ink = new Pen(Color.FromArgb(255, 0, 0, 0), penW))
+                {
+                    g.DrawLine(ink, c - arm, c, c + arm, c);
+                    g.DrawLine(ink, c, c - arm, c, c + arm);
+                }
+            }
+            return bmp;
+        }
+
+        public static void SaveCursorPreviews(string folder)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                using (Bitmap b = BuildCrossBitmap(i, 96))
+                using (Bitmap big = new Bitmap(b.Width * 6, b.Height * 6))
+                {
+                    using (Graphics g = Graphics.FromImage(big))
+                    {
+                        g.Clear(Color.FromArgb(255, 40, 40, 40));
+                        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                        g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.DrawImage(b, 0, 0, big.Width, big.Height);
+                    }
+                    big.Save(Path.Combine(folder, "cursor-" + i + ".png"), ImageFormat.Png);
+                }
+            }
         }
 
         public event EventHandler ModeChanged;
@@ -935,7 +994,8 @@ namespace InkLayer
             eraserSize = Math.Max(10, Math.Min(300, config.EraserSize));
             colorIndex = Math.Max(0, Math.Min(Palette.Length - 1, config.ColorIndex));
             Log.Write("apply config pen=" + penWidth + " step=" + penStepIndex + " eraser=" + eraserSize +
-                      " hideInPass=" + config.HideInPassThrough);
+                      " hideInPass=" + config.HideInPassThrough + " cursor=" + config.CursorSize);
+            if (drawMode) Cursor = GetCrossCursor();
             Redraw();
             Present();
         }
@@ -1307,6 +1367,10 @@ namespace InkLayer
         }
     }
 }
+
+
+
+
 
 
 
