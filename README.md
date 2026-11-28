@@ -4,10 +4,6 @@
 
 整个程序是**单个约 53 KB 的 exe**，免安装、不注册服务、不写注册表。
 
-![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%2F11-blue)
-![运行时](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4)
-![体积](https://img.shields.io/badge/%E4%BD%93%E7%A7%AF-53%20KB-brightgreen)
-![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-green)
 
 ---
 
