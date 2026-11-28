@@ -1,0 +1,15 @@
+﻿# build output
+*.exe.tmp
+*.pdb
+*.user
+.vs/
+obj/
+
+# local test artifacts
+*.log
+selftest*.png
+screen-*.png
+demo-*.png
+shot-*.png
+splash*.png
+ring*.png
