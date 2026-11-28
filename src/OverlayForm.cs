@@ -112,6 +112,7 @@ namespace InkLayer
             penWidth = Math.Max(1, Math.Min(12, cfg.PenWidth));
             penStepIndex = IndexOfStep(penWidth);
             eraserSize = cfg.EraserSize;
+            colorIndex = Math.Max(0, Math.Min(Palette.Length - 1, cfg.ColorIndex));
             paletteBrushes = new SolidBrush[Palette.Length];
             for (int i = 0; i < Palette.Length; i++) paletteBrushes[i] = new SolidBrush(Palette[i]);
 
@@ -252,15 +253,23 @@ namespace InkLayer
             return drawMode ? bgDraw : bgClear;
         }
 
+        private bool InkVisible()
+        {
+            return drawMode || !config.HideInPassThrough;
+        }
+
         private void Redraw()
         {
             using (Graphics g = Graphics.FromImage(canvas))
             {
                 g.CompositingMode = CompositingMode.SourceCopy;
                 g.FillRectangle(BackgroundBrush(), 0, 0, canvas.Width, canvas.Height);
-                g.CompositingMode = CompositingMode.SourceOver;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                Renderer.DrawStrokes(g, strokes, new Rectangle(0, 0, canvas.Width, canvas.Height));
+                if (InkVisible())
+                {
+                    g.CompositingMode = CompositingMode.SourceOver;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    Renderer.DrawStrokes(g, strokes, new Rectangle(0, 0, canvas.Width, canvas.Height));
+                }
             }
             lastUiRect = Rectangle.Empty;
         }
@@ -924,7 +933,10 @@ namespace InkLayer
             penWidth = Math.Max(1, Math.Min(12, config.PenWidth));
             penStepIndex = IndexOfStep(penWidth);
             eraserSize = Math.Max(10, Math.Min(300, config.EraserSize));
-            Log.Write("apply config pen=" + penWidth + " step=" + penStepIndex + " eraser=" + eraserSize);
+            colorIndex = Math.Max(0, Math.Min(Palette.Length - 1, config.ColorIndex));
+            Log.Write("apply config pen=" + penWidth + " step=" + penStepIndex + " eraser=" + eraserSize +
+                      " hideInPass=" + config.HideInPassThrough);
+            Redraw();
             Present();
         }
 
@@ -1031,12 +1043,30 @@ namespace InkLayer
                 Rectangle vb = bounds;
                 using (Bitmap shot = new Bitmap(vb.Width, vb.Height, PixelFormat.Format32bppArgb))
                 {
+                    // when the ink is hidden in pass-through it still belongs in
+                    // the screenshot, so compose it into a throwaway layer
+                    Bitmap layer = canvas;
+                    Bitmap temp = null;
+                    if (!InkVisible())
+                    {
+                        temp = new Bitmap(canvas.Width, canvas.Height, PixelFormat.Format32bppPArgb);
+                        using (Graphics tg = Graphics.FromImage(temp))
+                        {
+                            tg.CompositingMode = CompositingMode.SourceCopy;
+                            tg.FillRectangle(bgClear, 0, 0, temp.Width, temp.Height);
+                            tg.CompositingMode = CompositingMode.SourceOver;
+                            tg.SmoothingMode = SmoothingMode.AntiAlias;
+                            Renderer.DrawStrokes(tg, strokes, new Rectangle(0, 0, temp.Width, temp.Height));
+                        }
+                        layer = temp;
+                    }
                     using (Graphics g = Graphics.FromImage(shot))
                     {
                         g.CopyFromScreen(vb.Location, Point.Empty, vb.Size, CopyPixelOperation.SourceCopy);
                         g.CompositingMode = CompositingMode.SourceOver;
-                        g.DrawImage(canvas, 0, 0, canvas.Width, canvas.Height);
+                        g.DrawImage(layer, 0, 0, layer.Width, layer.Height);
                     }
+                    if (temp != null) temp.Dispose();
                     string dir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                     string name = "InkShot_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
                     path = Path.Combine(dir, name);
@@ -1277,6 +1307,7 @@ namespace InkLayer
         }
     }
 }
+
 
 
 

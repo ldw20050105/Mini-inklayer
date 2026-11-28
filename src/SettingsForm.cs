@@ -21,6 +21,8 @@ namespace InkLayer
         private NumericUpDown numWidth;
         private NumericUpDown numEraser;
         private Label lblStatus;
+        private CheckBox chkHide;
+        private ComboBox cbColor;
         private Label lblMouseHelp;
 
         public event EventHandler Saved;
@@ -37,7 +39,7 @@ namespace InkLayer
             StartPosition = FormStartPosition.CenterScreen;
             MaximizeBox = false;
             MinimizeBox = true;
-            ClientSize = new Size(500, 538);
+            ClientSize = new Size(500, 572);
             Font = new Font("Microsoft YaHei UI", 9f);
             KeyPreview = true;
 
@@ -76,7 +78,25 @@ namespace InkLayer
             numEraser.Value = Math.Max(10, Math.Min(300, work.EraserSize));
             numEraser.SetBounds(140, y + 34, 70, 24);
             Controls.Add(numEraser);
+
+            chkHide = new CheckBox();
+            chkHide.Text = "穿透时隐藏笔迹";
+            chkHide.SetBounds(250, y + 34, 230, 24);
+            chkHide.Checked = work.HideInPassThrough;
+            Controls.Add(chkHide);
             y += 78;
+
+            Label w3 = new Label();
+            w3.Text = "默认颜色";
+            w3.SetBounds(20, y + 6, 100, 22);
+            Controls.Add(w3);
+            cbColor = new ComboBox();
+            cbColor.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbColor.SetBounds(140, y, 150, 24);
+            cbColor.Items.AddRange(new object[] { "黑色", "白色", "红色", "橙色", "黄色", "绿色", "蓝色", "紫色" });
+            cbColor.SelectedIndex = Math.Max(0, Math.Min(7, work.ColorIndex));
+            Controls.Add(cbColor);
+            y += 34;
 
             lblMouseHelp = new Label();
             lblMouseHelp.SetBounds(20, y, 460, 148);
@@ -100,13 +120,13 @@ namespace InkLayer
 
             Button save = new Button();
             save.Text = "保存";
-            save.SetBounds(290, 490, 90, 30);
+            save.SetBounds(290, 524, 90, 30);
             save.Click += SaveClick;
             Controls.Add(save);
 
             Button close = new Button();
             close.Text = "关闭";
-            close.SetBounds(390, 490, 90, 30);
+            close.SetBounds(390, 524, 90, 30);
             close.Click += delegate { Close(); };
             Controls.Add(close);
 
@@ -208,6 +228,8 @@ namespace InkLayer
         {
             work.PenWidth = (int)numWidth.Value;
             work.EraserSize = (int)numEraser.Value;
+            work.HideInPassThrough = chkHide.Checked;
+            work.ColorIndex = cbColor.SelectedIndex;
             live.CopyFrom(work);
             live.Save();
             lblStatus.Text = "已保存并生效（窗口保持打开，可继续调整）。";
@@ -216,6 +238,9 @@ namespace InkLayer
         }
     }
 }
+
+
+
 
 
 

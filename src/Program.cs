@@ -114,6 +114,27 @@ namespace InkLayer
                 return;
             }
 
+            if (args.Length > 0 && args[0] == "--hidetest")
+            {
+                Config cfgh = Config.Load();
+                cfgh.HideInPassThrough = true;
+                using (OverlayForm form = new OverlayForm(cfgh))
+                {
+                    form.Show();
+                    form.AddDemoStrokes();
+                    form.SetDrawMode(true);
+                    Log.Write("hidetest: draw mode (ink visible)");
+                    System.Threading.Thread.Sleep(2500);
+                    form.SetDrawMode(false);
+                    Log.Write("hidetest: pass mode (ink hidden)");
+                    System.Threading.Thread.Sleep(2500);
+                    form.SetDrawMode(true);
+                    Log.Write("hidetest: draw mode again (ink restored)");
+                    System.Threading.Thread.Sleep(2500);
+                }
+                return;
+            }
+
             if (args.Length > 0 && args[0] == "--settingsdemo")
             {
                 Config cfg = Config.Load();
